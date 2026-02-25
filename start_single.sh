@@ -39,8 +39,8 @@ VLLM_PORT="${VLLM_PORT:-8000}"
 
 # NCU profiling (optional)
 ENABLE_NCU="${ENABLE_NCU:-false}"                     # Set to true to enable NCU profiling
-NCU_HOST_OUT_DIR="${NCU_HOST_OUT_DIR:-/tmp/ncu_vllm_reports}"  # 宿主机目录
-NCU_CONT_OUT_DIR="${NCU_CONT_OUT_DIR:-/mnt/ncu}"      # 容器内挂载点
+NCU_HOST_OUT_DIR="${NCU_HOST_OUT_DIR:-/tmp/ncu_vllm_reports}"  # Host directory
+NCU_CONT_OUT_DIR="${NCU_CONT_OUT_DIR:-/mnt/ncu}"      # Container mount point
 NCU_METRICS="${NCU_METRICS:-dram__bytes_read.sum,dram__bytes_write.sum}"
 
 

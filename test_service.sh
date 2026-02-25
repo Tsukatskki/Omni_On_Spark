@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ============================================================
-# Qwen3-Omni-30B-A3B-Instruct 服务测试脚本
-# 覆盖: 数学推理 / 代码生成 / 中文理解 / 长上下文 /
-#       流式输出 / 多轮对话 / 系统提示 / 边界条件 / 音频推理
+# Qwen3-Omni-30B-A3B-Instruct Service Testing Script
+# Coverage: Math reasoning / Code generation / Chinese understanding / Long context /
+#           Streaming output / Multi-turn conversations / System prompts / Edge cases / Audio reasoning
 # ============================================================
 
 BASE="http://localhost:8000"
@@ -11,16 +11,16 @@ AUDIO_BASE="http://172.24.0.1:9999"   # audio HTTP server (accessible from conta
 PASS=0
 FAIL=0
 
-# ── 颜色 ──────────────────────────────────────────────────
+# ── Colors ──────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
 pass() { echo -e "${GREEN}[PASS]${NC} $1"; ((PASS++)); }
 fail() { echo -e "${RED}[FAIL]${NC} $1"; ((FAIL++)); }
 info() { echo -e "${YELLOW}[INFO]${NC} $1"; }
 
-# ── 工具函数 ─────────────────────────────────────────────
+# ── Helper functions ──────────────────────────────────────
 chat() {
-  # chat <描述> <期望关键词(用|分隔)> <messages_json> [extra_body_json]
+  # chat <description> <expected_keywords(separated by |)> <messages_json> [extra_body_json]
   local desc="$1" expect="$2" messages="$3" extra="${4:-}"
   local body
   body=$(python3 -c "
@@ -45,7 +45,7 @@ try:
 except Exception as e:
     print('ERROR:' + str(e))
 ")
-  echo "┌─ 回答 ─────────────────────────────────────"
+  echo "┌─ Response ────────────────────────────────"
   echo "$content" | sed 's/^/│ /'
   echo "└────────────────────────────────────────────"
   if echo "$content" | grep -qiE "$expect"; then
@@ -56,7 +56,7 @@ except Exception as e:
 }
 
 audio_chat() {
-  # audio_chat <描述> <期望关键词> <audio_url> <text_prompt> [max_tokens]
+  # audio_chat <description> <expected_keywords> <audio_url> <text_prompt> [max_tokens]
   local desc="$1" expect="$2" audio_url="$3" text="$4" max_tok="${5:-50}"
   local body
   body=$(python3 -c "
@@ -88,7 +88,7 @@ try:
 except Exception as e:
     print('ERROR:' + str(e))
 ")
-  echo "┌─ 音频回答 ──────────────────────────────────"
+  echo "┌─ Audio Response ──────────────────────────"
   echo "$content" | sed 's/^/│ /'
   echo "└────────────────────────────────────────────"
   if echo "$content" | grep -qiE "$expect"; then
@@ -125,32 +125,32 @@ http.server.HTTPServer(('0.0.0.0', 9999), H).serve_forever()
 " &
   sleep 2
   if curl -sf "http://172.24.0.1:9999/test_audio.wav" -o /dev/null 2>/dev/null; then
-    info "音频 HTTP 服务已启动 (port 9999, serving /tmp)"
+    info "Audio HTTP service started (port 9999, serving /tmp)"
     return 0
   else
-    fail "无法启动音频 HTTP 服务"
+    fail "Cannot start audio HTTP service"
     return 1
   fi
 }
 
-# ── 0. 服务基础检查 ───────────────────────────────────────
-info "=== 0. 基础健康检查 ==="
+# ── 0. Service baseline checks ────────────────────
+info "=== 0. Basic Health Checks ==="
 
 if curl -sf "$BASE/health" > /dev/null; then
-  pass "GET /health 返回 200"
+  pass "GET /health returns 200"
 else
-  fail "GET /health 失败"
+  fail "GET /health failed"
 fi
 
 MODELS=$(curl -s "$BASE/v1/models" | python3 -c "import sys,json; print(json.load(sys.stdin)['data'][0]['id'])" 2>/dev/null)
 if [[ "$MODELS" == *"Qwen3-Omni"* ]]; then
-  pass "GET /v1/models 返回正确模型: $MODELS"
+  pass "GET /v1/models returns correct model: $MODELS"
 else
-  fail "GET /v1/models 未返回预期模型 (got: $MODELS)"
+  fail "GET /v1/models did not return expected model (got: $MODELS)"
 fi
 
-# ── 1. 数学推理 ───────────────────────────────────────────
-info "=== 1. 数学推理 ==="
+# ── 1. Math reasoning ───────────────────────────
+info "=== 1. Math Reasoning ==="
 
 chat "基础加法: 2+2" \
      "4" \
@@ -165,8 +165,8 @@ chat "浮点计算" \
      "3\.14|π|pi" \
      '[{"role":"user","content":"用分数 355/113 近似 π，保留5位小数，结果是多少？"}]'
 
-# ── 2. 代码生成 ───────────────────────────────────────────
-info "=== 2. 代码生成 ==="
+# ── 2. Code generation ──────────────────────────
+info "=== 2. Code Generation ==="
 
 chat "Python: 斐波那契" \
      "def|fibonacci|return" \
@@ -180,8 +180,8 @@ chat "SQL: 分组统计" \
      "SELECT|GROUP BY|COUNT\|SUM" \
      '[{"role":"user","content":"Write a SQL query to count the number of orders per customer from a table named orders with columns customer_id and order_id."}]'
 
-# ── 3. 中文理解与生成 ─────────────────────────────────────
-info "=== 3. 中文理解与生成 ==="
+# ── 3. Chinese understanding and generation ─────
+info "=== 3. Chinese Understanding and Generation ==="
 
 chat "中文摘要" \
      "[摘要|总结|主要|模型|语言]" \
@@ -198,8 +198,8 @@ chat "古诗续写" \
      '[{"role":"user","content":"请续写古诗（只写后两句）：床前明月光，疑是地上霜，"}]' \
      '{"max_tokens":30}'
 
-# ── 4. 逻辑推理 ───────────────────────────────────────────
-info "=== 4. 逻辑推理 ==="
+# ── 4. Logical reasoning ────────────────────────
+info "=== 4. Logical Reasoning ==="
 
 chat "经典逻辑题: 所有人" \
      "[苏格拉底|必死|mortal|yes]" \
@@ -211,8 +211,8 @@ chat "排列计数" \
      '[{"role":"user","content":"How many ways can 5 distinct books be arranged on a shelf? Just the number."}]' \
      '{"max_tokens":10}'
 
-# ── 5. 系统提示 (System Prompt) ───────────────────────────
-info "=== 5. 系统提示 ==="
+# ── 5. System prompts ──────────────────────────
+info "=== 5. System Prompts ==="
 
 chat "角色扮演: 只说英文" \
      "[a-zA-Z ]" \
@@ -224,16 +224,16 @@ chat "格式约束: JSON输出" \
      '[{"role":"system","content":"Always respond with valid JSON only, no explanation.}"},{"role":"user","content":"Give me a JSON object with name and city fields for a fictional person."}]' \
      '{"max_tokens":80}'
 
-# ── 6. 多轮对话 ───────────────────────────────────────────
-info "=== 6. 多轮对话上下文保持 ==="
+# ── 6. Multi-turn conversations ────────────────
+info "=== 6. Multi-turn Context Preservation ==="
 
 chat "多轮上下文: 记住名字" \
      "[小明|XiaoMing|my name]" \
      '[{"role":"user","content":"My name is XiaoMing."},{"role":"assistant","content":"Hello XiaoMing! Nice to meet you."},{"role":"user","content":"What is my name?"}]' \
      '{"max_tokens":20}'
 
-# ── 7. 流式输出 ───────────────────────────────────────────
-info "=== 7. 流式输出 (SSE) ==="
+# ── 7. Streaming output ────────────────────────
+info "=== 7. Streaming Output (SSE) ==="
 
 _STREAM_TMP=$(mktemp)
 curl -s -X POST "$BASE/v1/chat/completions" \
@@ -243,14 +243,14 @@ curl -s -X POST "$BASE/v1/chat/completions" \
 STREAM_OUT=$(grep '^data:' "$_STREAM_TMP" | grep -v 'DONE' | head -5)
 rm -f "$_STREAM_TMP"
 if [[ -n "$STREAM_OUT" ]]; then
-  pass "流式输出正常返回 SSE 事件"
+  pass "Streaming output returns SSE events correctly"
   echo "  → $(echo "$STREAM_OUT" | head -2 | cut -c1-80)"
 else
-  fail "流式输出无 SSE 事件"
+  fail "Streaming output: no SSE events"
 fi
 
-# ── 8. 边界条件 ───────────────────────────────────────────
-info "=== 8. 边界条件 ==="
+# ── 8. Edge cases ───────────────────────────────
+info "=== 8. Edge Cases ==="
 
 # max_tokens=1
 RESP=$(curl -s -X POST "$BASE/v1/chat/completions" \
@@ -258,33 +258,33 @@ RESP=$(curl -s -X POST "$BASE/v1/chat/completions" \
   -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello.\"}],\"max_tokens\":1,\"temperature\":0}")
 FINISH=$(echo "$RESP" | python3 -c "import sys,json; r=json.load(sys.stdin); print(r['choices'][0]['finish_reason'])" 2>/dev/null)
 if [[ "$FINISH" == "length" ]]; then
-  pass "max_tokens=1 时 finish_reason=length"
+  pass "max_tokens=1: finish_reason=length"
 else
-  fail "max_tokens=1 时 finish_reason 异常 (got: $FINISH)"
+  fail "max_tokens=1: unexpected finish_reason (got: $FINISH)"
 fi
 
-# 空消息
+# Empty messages
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -d "{\"model\":\"$MODEL\",\"messages\":[]}")
 if [[ "$HTTP_CODE" == "400" || "$HTTP_CODE" == "422" ]]; then
-  pass "空 messages 返回 4xx ($HTTP_CODE)"
+  pass "Empty messages returns 4xx ($HTTP_CODE)"
 else
-  fail "空 messages 返回异常 ($HTTP_CODE)"
+  fail "Empty messages: unexpected response ($HTTP_CODE)"
 fi
 
-# 不存在的模型
+# Nonexistent model
 HTTP_CODE2=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -d '{"model":"nonexistent-model","messages":[{"role":"user","content":"hi"}]}')
 if [[ "$HTTP_CODE2" == "400" || "$HTTP_CODE2" == "404" ]]; then
-  pass "不存在的模型返回 4xx ($HTTP_CODE2)"
+  pass "Nonexistent model returns 4xx ($HTTP_CODE2)"
 else
-  fail "不存在的模型返回异常 ($HTTP_CODE2)"
+  fail "Nonexistent model: unexpected response ($HTTP_CODE2)"
 fi
 
-# ── 9. 音频推理 (Multimodal Audio) ───────────────────────
-info "=== 9. 音频推理 ==="
+# ── 9. Audio reasoning (Multimodal Audio) ──────
+info "=== 9. Audio Reasoning ==="
 
 if ensure_audio_server; then
   # Create a second test audio (880Hz)
@@ -339,12 +339,12 @@ except Exception as e: print('ERROR:'+str(e))
     fail "双音频: 推理失败 (got: $(echo "$MULTI_CONTENT" | head -1))"
   fi
 else
-  info "跳过音频测试 (音频服务不可用)"
+  info "Skipping audio tests (audio service unavailable)"
 fi
 
-# ── 汇总 ─────────────────────────────────────────────────
+# ── Summary ───────────────────────────────────
 echo ""
 echo "========================================"
 echo -e "测试结果: ${GREEN}通过 $PASS${NC} / ${RED}失败 $FAIL${NC} / 共 $((PASS+FAIL))"
 echo "========================================"
-[[ $FAIL -eq 0 ]] && echo -e "${GREEN}所有测试通过 ✓${NC}" || echo -e "${RED}存在失败项，请检查上方日志${NC}"
+[[ $FAIL -eq 0 ]] && echo -e "${GREEN}All tests passed ✓${NC}" || echo -e "${RED}There are failures, see log above${NC}"
