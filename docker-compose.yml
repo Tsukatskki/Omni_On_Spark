@@ -1,0 +1,50 @@
+services:
+  vllm:
+    image: "nvcr.io/nvidia/vllm:25.11-py3"
+    container_name: "vllm-qwen3-omni"
+    restart: unless-stopped
+    ipc: host
+    security_opt:
+      - label:disable
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      stack: 67108864
+    shm_size: "16g"
+    ports:
+      - "8000:8000"
+    volumes:
+      - "/home/yshdouble/.cache/huggingface:/home/yshdouble/.cache/huggingface"
+      - "./patch_qwen3omni.py:/patch/patch_qwen3omni.py:ro"
+    environment:
+      NCCL_DEBUG: "INFO"
+      NCCL_IB_DISABLE: "1"
+      HF_HUB_OFFLINE: "0"
+      HF_HOME: "/home/yshdouble/.cache/huggingface"
+      CUDA_VISIBLE_DEVICES: "0"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command:
+      - bash
+      - -c
+      - |
+        pip install librosa -q --root-user-action=ignore && \
+        python3 /patch/patch_qwen3omni.py && \
+        python3 -m vllm.entrypoints.openai.api_server \
+          --model Qwen/Qwen3-Omni-30B-A3B-Instruct \
+          --download-dir /home/yshdouble/.cache/huggingface/hub \
+          --host 0.0.0.0 \
+          --port 8000 \
+          --tensor-parallel-size 1 \
+          --gpu-memory-utilization 0.70 \
+          --max-model-len 16384 \
+          --dtype auto \
+          --trust-remote-code \
+          --enforce-eager \
+          --limit-mm-per-prompt '{"image":4,"audio":4,"video":2}'

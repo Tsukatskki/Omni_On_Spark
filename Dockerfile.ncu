@@ -1,0 +1,22 @@
+FROM nvcr.io/nvidia/vllm:25.11-py3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates wget && \
+    rm -rf /var/lib/apt/lists/*
+
+# Download + install Nsight Compute (arm64)
+RUN set -eux; \
+    DEB=nsight-compute-2025.2.1_2025.2.1.3-1_arm64.deb; \
+    wget -q https://developer.download.nvidia.com/devtools/repos/ubuntu2204/arm64/${DEB}; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ./${DEB}; \
+    rm -f ${DEB}; \
+    rm -rf /var/lib/apt/lists/*
+
+# ncu is typically installed under /opt/nvidia/nsight-compute/<ver>/ncu
+# Create a stable path on PATH
+RUN set -eux; \
+    NCU_PATH="$(find /opt -type f -name ncu -perm -111 2>/dev/null | head -n 1)"; \
+    echo "Found ncu at: ${NCU_PATH}"; \
+    ln -sf "${NCU_PATH}" /usr/local/bin/ncu; \
+    ncu --version
